@@ -10,6 +10,8 @@ import (
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/alert"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata"
+	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/combined"
+	finnhubdata "github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/finnhub"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/news"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/yahoo"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/multiagent/workflows/devilsadvocate"
@@ -265,10 +267,14 @@ func (o *Orchestrator) GetDataProvider() marketdata.Provider {
 }
 
 func Setup(llmRouter *llm.Router, alphaVantageKey, finnhubKey string, initialCash float64, alerter *alert.Alerter, provider string) *Orchestrator {
-	dataProvider := yahoo.NewProvider()
+	yahooProvider := yahoo.NewProvider()
+
+	var dataProvider marketdata.Provider = yahooProvider
 
 	var newsProvider marketdata.NewsProvider
 	if finnhubKey != "" && !strings.HasPrefix(strings.ToLower(finnhubKey), "your-") {
+		finnhubData := finnhubdata.NewFinnhubProvider(finnhubKey)
+		dataProvider = combined.NewCombinedProvider(finnhubData, yahooProvider)
 		newsProvider = news.NewFinnhubProvider(finnhubKey)
 	}
 

@@ -17,7 +17,7 @@ type GLMProvider struct {
 func NewGLMProvider(apiKey string) *GLMProvider {
 	return &GLMProvider{
 		apiKey:  apiKey,
-		model:   "glm-4-flash",
+		model:   "glm-5.1",
 		baseURL: "https://open.bigmodel.cn/api/paas/v4",
 	}
 }
