@@ -268,7 +268,7 @@ func Setup(llmRouter *llm.Router, alphaVantageKey, finnhubKey string, initialCas
 	dataProvider := yahoo.NewProvider()
 
 	var newsProvider marketdata.NewsProvider
-	if finnhubKey != "" {
+	if finnhubKey != "" && !strings.HasPrefix(strings.ToLower(finnhubKey), "your-") {
 		newsProvider = news.NewFinnhubProvider(finnhubKey)
 	}
 

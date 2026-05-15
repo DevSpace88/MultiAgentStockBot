@@ -7,3 +7,4 @@ portfolio.json
 *.test
 *.out
 vendor/
+.idea/*

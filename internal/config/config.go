@@ -15,6 +15,7 @@ type Config struct {
 	AlphaVantageAPIKey     string
 	FinnhubAPIKey          string
 	DefaultModel           string
+	DefaultProvider        string
 	PortfolioInitialCash   float64
 	MaxDebateRounds        int
 	NewsWebSocketURL       string
@@ -34,6 +35,7 @@ func Load() (*Config, error) {
 		AlphaVantageAPIKey:   getEnv("ALPHA_VANTAGE_API_KEY", ""),
 		FinnhubAPIKey:        getEnv("FINNHUB_API_KEY", ""),
 		DefaultModel:         getEnv("DEFAULT_MODEL", "gemini-2.5-flash"),
+		DefaultProvider:      getEnv("DEFAULT_PROVIDER", ""),
 		PortfolioInitialCash: getEnvFloat("PORTFOLIO_INITIAL_CASH", 100000),
 		MaxDebateRounds:      getEnvInt("MAX_DEBATE_ROUNDS", 3),
 		NewsWebSocketURL:     getEnv("NEWS_WEBSOCKET_URL", "wss://ws.finnhub.io"),

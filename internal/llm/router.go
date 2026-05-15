@@ -3,13 +3,29 @@ package llm
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/config"
 )
 
+var placeholderPatterns = []string{
+	"your-", "example", "insert", "replace", "xxx", "test", "dummy",
+}
+
+func looksLikePlaceholder(key string) bool {
+	lower := strings.ToLower(key)
+	for _, p := range placeholderPatterns {
+		if strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+	return false
+}
+
 type Router struct {
 	providers map[string]Provider
+	order     []string
 	defaultP  Provider
 }
 
@@ -18,37 +34,34 @@ func NewRouter(cfg *config.Config) *Router {
 		providers: make(map[string]Provider),
 	}
 
-	if cfg.GoogleAPIKey != "" {
-		p := NewGeminiProvider(cfg.GoogleAPIKey)
-		r.providers["gemini"] = p
-		r.defaultP = p
+	register := func(name string, p Provider) {
+		r.providers[name] = p
+		r.order = append(r.order, name)
+		if r.defaultP == nil {
+			r.defaultP = p
+		}
 	}
-	if cfg.AnthropicAPIKey != "" {
+
+	if cfg.GoogleAPIKey != "" && !looksLikePlaceholder(cfg.GoogleAPIKey) {
+		register("gemini", NewGeminiProvider(cfg.GoogleAPIKey))
+	}
+	if cfg.AnthropicAPIKey != "" && !looksLikePlaceholder(cfg.AnthropicAPIKey) {
 		p := NewAnthropicProvider(cfg.AnthropicAPIKey)
-		r.providers["anthropic"] = p
+		register("anthropic", p)
 		r.providers["claude"] = p
-		if r.defaultP == nil {
-			r.defaultP = p
-		}
 	}
-	if cfg.OpenAIAPIKey != "" {
-		p := NewOpenAIProvider(cfg.OpenAIAPIKey)
-		r.providers["openai"] = p
-		if r.defaultP == nil {
-			r.defaultP = p
-		}
+	if cfg.OpenAIAPIKey != "" && !looksLikePlaceholder(cfg.OpenAIAPIKey) {
+		register("openai", NewOpenAIProvider(cfg.OpenAIAPIKey))
 	}
-	if cfg.DeepSeekAPIKey != "" {
-		p := NewDeepSeekProvider(cfg.DeepSeekAPIKey)
-		r.providers["deepseek"] = p
-		if r.defaultP == nil {
-			r.defaultP = p
-		}
+	if cfg.DeepSeekAPIKey != "" && !looksLikePlaceholder(cfg.DeepSeekAPIKey) {
+		register("deepseek", NewDeepSeekProvider(cfg.DeepSeekAPIKey))
 	}
-	if cfg.GLMAPIKey != "" {
-		p := NewGLMProvider(cfg.GLMAPIKey)
-		r.providers["glm"] = p
-		if r.defaultP == nil {
+	if cfg.GLMAPIKey != "" && !looksLikePlaceholder(cfg.GLMAPIKey) {
+		register("glm", NewGLMProvider(cfg.GLMAPIKey))
+	}
+
+	if cfg.DefaultProvider != "" {
+		if p, ok := r.providers[strings.ToLower(cfg.DefaultProvider)]; ok {
 			r.defaultP = p
 		}
 	}
@@ -57,8 +70,11 @@ func NewRouter(cfg *config.Config) *Router {
 }
 
 func (r *Router) Get(name string) (Provider, error) {
-	if p, ok := r.providers[strings.ToLower(name)]; ok {
-		return p, nil
+	name = strings.ToLower(name)
+	if name != "" {
+		if p, ok := r.providers[name]; ok {
+			return p, nil
+		}
 	}
 	if r.defaultP != nil {
 		return r.defaultP, nil
@@ -71,31 +87,72 @@ func (r *Router) Default() Provider {
 }
 
 func (r *Router) Available() []string {
-	var names []string
 	seen := map[string]bool{}
-	for k, p := range r.providers {
-		n := p.Name()
-		if !seen[n] {
-			seen[n] = true
-			names = append(names, n)
+	var names []string
+	for _, k := range r.order {
+		if p, ok := r.providers[k]; ok {
+			n := p.Name()
+			if !seen[n] {
+				seen[n] = true
+				names = append(names, n)
+			}
 		}
-		_ = k
 	}
 	return names
 }
 
 func (r *Router) Chat(ctx context.Context, provider, systemPrompt string, messages []Message) (*ChatResponse, error) {
-	p, err := r.Get(provider)
-	if err != nil {
-		return nil, err
-	}
-	return p.Chat(ctx, systemPrompt, messages)
+	return r.withFallback(ctx, provider, func(p Provider) (*ChatResponse, error) {
+		return p.Chat(ctx, systemPrompt, messages)
+	})
 }
 
 func (r *Router) ChatJSON(ctx context.Context, provider, systemPrompt string, messages []Message, schema any) (*ChatResponse, error) {
-	p, err := r.Get(provider)
-	if err != nil {
-		return nil, err
+	return r.withFallback(ctx, provider, func(p Provider) (*ChatResponse, error) {
+		return p.ChatJSON(ctx, systemPrompt, messages, schema)
+	})
+}
+
+func (r *Router) withFallback(ctx context.Context, preferred string, fn func(Provider) (*ChatResponse, error)) (*ChatResponse, error) {
+	providers := r.orderedProviders(preferred)
+
+	var lastErr error
+	for _, name := range providers {
+		p := r.providers[name]
+		resp, err := fn(p)
+		if err == nil {
+			if name != preferred && preferred != "" {
+				log.Printf("Provider %s failed, fell back to %s", preferred, name)
+			}
+			return resp, nil
+		}
+		lastErr = err
+		log.Printf("Provider %s failed: %v", name, err)
 	}
-	return p.ChatJSON(ctx, systemPrompt, messages, schema)
+
+	return nil, fmt.Errorf("all providers failed (last: %w)", lastErr)
+}
+
+func (r *Router) orderedProviders(preferred string) []string {
+	preferred = strings.ToLower(preferred)
+	seen := map[string]bool{}
+	var result []string
+
+	if preferred != "" {
+		if _, ok := r.providers[preferred]; ok {
+			result = append(result, preferred)
+			seen[preferred] = true
+		}
+	}
+
+	if r.defaultP != nil {
+		for _, name := range r.order {
+			if !seen[name] {
+				result = append(result, name)
+				seen[name] = true
+			}
+		}
+	}
+
+	return result
 }

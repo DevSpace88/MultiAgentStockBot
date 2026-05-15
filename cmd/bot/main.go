@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 
+	_ "github.com/joho/godotenv/autoload"
+
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/alert"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/config"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
