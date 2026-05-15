@@ -64,9 +64,6 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 
 		key := r.Header.Get("X-API-Key")
 		if key == "" {
-			key = r.URL.Query().Get("api_key")
-		}
-		if key == "" {
 			auth := r.Header.Get("Authorization")
 			if strings.HasPrefix(auth, "Bearer ") {
 				key = strings.TrimPrefix(auth, "Bearer ")
@@ -74,7 +71,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		}
 
 		if key == "" {
-			writeError(w, http.StatusUnauthorized, "missing API key: use X-API-Key header or Bearer token")
+			writeError(w, http.StatusUnauthorized, "missing API key: use X-API-Key or Authorization header")
 			return
 		}
 

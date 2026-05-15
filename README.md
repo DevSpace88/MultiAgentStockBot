@@ -91,7 +91,6 @@ API_KEYS=my-secret-key-1,my-secret-key-2
 Send with every request via:
 - Header: `X-API-Key: my-secret-key-1`
 - Header: `Authorization: Bearer my-secret-key-1`
-- Query: `?api_key=my-secret-key-1`
 
 If `API_KEYS` is empty or not set, auth is disabled (for local dev).
 
