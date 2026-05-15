@@ -11,6 +11,7 @@ import (
 
 	_ "github.com/joho/godotenv/autoload"
 
+	"github.com/sergejbarboskin/multiagentfinancebot/internal/api"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/alert"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/config"
 	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
@@ -19,6 +20,7 @@ import (
 )
 
 func main() {
+	serve := flag.Bool("serve", false, "Start API server mode")
 	strategy := flag.String("strategy", "mega", "Strategy to run: hedgefund, devilsadvocate, supplychain, earnings, mega")
 	symbol := flag.String("symbol", "AAPL", "Stock symbol to analyze")
 	transcript := flag.String("transcript", "", "Path to earnings call transcript file (for earnings strategy)")
@@ -38,8 +40,14 @@ func main() {
 
 	llmRouter := llm.NewRouter(cfg)
 	alerter := alert.New(cfg.AlertSlackWebhook, cfg.TelegramBotToken, cfg.TelegramChatID)
-
 	orch := orchestrator.Setup(llmRouter, cfg.AlphaVantageAPIKey, cfg.FinnhubAPIKey, cfg.PortfolioInitialCash, alerter, *provider)
+
+	if *serve {
+		handler := api.NewHandler(orch, llmRouter)
+		server := api.NewServer(handler, cfg.APIKeys, cfg.Port)
+		log.Fatal(server.Start())
+		return
+	}
 
 	ctx := context.Background()
 

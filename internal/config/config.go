@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -23,7 +24,9 @@ type Config struct {
 	TelegramChatID         string
 	AlertSlackWebhook      string
 	Port                   int
+	APIKeys                []string
 }
+
 
 func Load() (*Config, error) {
 	cfg := &Config{
@@ -43,9 +46,10 @@ func Load() (*Config, error) {
 		TelegramChatID:       getEnv("TELEGRAM_CHAT_ID", ""),
 		AlertSlackWebhook:    getEnv("SLACK_WEBHOOK_URL", ""),
 		Port:                 getEnvInt("PORT", 8080),
+		APIKeys:              getEnvSlice("API_KEYS", ","),
 	}
 
-	if cfg.GoogleAPIKey == "" && cfg.AnthropicAPIKey == "" && cfg.OpenAIAPIKey == "" && cfg.DeepSeekAPIKey == "" {
+	if cfg.GoogleAPIKey == "" && cfg.AnthropicAPIKey == "" && cfg.OpenAIAPIKey == "" && cfg.DeepSeekAPIKey == "" && cfg.GLMAPIKey == "" {
 		return nil, fmt.Errorf("at least one LLM API key must be set (GOOGLE_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or DEEPSEEK_API_KEY)")
 	}
 
@@ -81,4 +85,19 @@ func getEnvFloat(key string, fallback float64) float64 {
 		return fallback
 	}
 	return f
+}
+
+func getEnvSlice(key, sep string) []string {
+	v := os.Getenv(key)
+	if v == "" {
+		return nil
+	}
+	var result []string
+	for _, s := range strings.Split(v, sep) {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			result = append(result, s)
+		}
+	}
+	return result
 }

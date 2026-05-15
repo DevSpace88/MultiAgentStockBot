@@ -1,6 +1,6 @@
 # MultiAgentFinanceBot
 
-A mega multi-agent finance bot built with Go and the Google Agent Development Kit (ADK). Combines four powerful AI agent workflows for comprehensive stock market analysis, paper trading, and real-time monitoring.
+A mega multi-agent finance bot built with Go and the Google Agent Development Kit (ADK). Combines four powerful AI agent workflows for comprehensive stock market analysis, paper trading, and real-time monitoring. Includes a REST API for web app integration.
 
 ## Architecture
 
@@ -8,10 +8,10 @@ Four agent workflows combined into one system:
 
 ### 1. Hedge Fund Committee (Consensus Graph)
 Simulates an investment committee with four specialized agents running **in parallel** (Go goroutines):
-- **Technical Analyst** - RSI, MACD, Bollinger Bands, moving averages (uses Gemini)
-- **Fundamental Analyst** - P/E, EPS, margins, debt ratios (uses Claude/Anthropic)
-- **Sentiment Analyst** - News and social media sentiment (uses OpenAI)
-- **Risk Manager** - Volatility, liquidity, macro risk assessment (uses DeepSeek)
+- **Technical Analyst** - RSI, MACD, Bollinger Bands, moving averages
+- **Fundamental Analyst** - P/E, EPS, margins, debt ratios
+- **Sentiment Analyst** - News and social media sentiment
+- **Risk Manager** - Volatility, liquidity, macro risk assessment
 - **Portfolio Manager** - Weighs all reports and makes final BUY/SELL/HOLD decision
 
 ### 2. Devil's Advocate (Adversarial Graph)
@@ -39,21 +39,20 @@ Real-time earnings call analysis with BS detection:
 
 ## Multi-Provider LLM Support
 
-Each agent can use a different LLM provider:
-- **Google Gemini** (default)
+All agents use a configurable LLM provider with automatic fallback:
+- **Google Gemini**
 - **Anthropic Claude**
 - **OpenAI GPT-4**
 - **DeepSeek**
 - **GLM (Zhipu)**
 
-The system routes requests to available providers and falls back gracefully.
+Set `DEFAULT_PROVIDER` in `.env` or pass `-provider` flag. If a provider fails, the system automatically tries the next available one.
 
 ## Quick Start
 
 ```bash
-# 1. Copy environment config
+# 1. Copy environment config and add your API keys
 cp .env.example .env
-# Edit .env with your API keys
 
 # 2. Run mega analysis (all strategies combined)
 go run cmd/bot/main.go -strategy mega -symbol AAPL
@@ -73,14 +72,158 @@ go run cmd/bot/main.go -strategy supplychain -symbol AAPL -watch
 go run cmd/bot/main.go -buy AAPL -shares 10
 go run cmd/bot/main.go -sell AAPL -shares 5
 go run cmd/bot/main.go -portfolio
+
+# 7. Start REST API server
+go run cmd/bot/main.go -serve
+```
+
+## REST API
+
+Start the server with `go run cmd/bot/main.go -serve`. Listens on `PORT` (default 8080).
+
+### Authentication
+
+Set one or more API keys in `.env`:
+```
+API_KEYS=my-secret-key-1,my-secret-key-2
+```
+
+Send with every request via:
+- Header: `X-API-Key: my-secret-key-1`
+- Header: `Authorization: Bearer my-secret-key-1`
+- Query: `?api_key=my-secret-key-1`
+
+If `API_KEYS` is empty or not set, auth is disabled (for local dev).
+
+### Endpoints
+
+#### Health & Info
+
+```
+GET /api/v1/health
+GET /api/v1/providers
+```
+
+#### Analysis
+
+```
+POST /api/v1/analyze/hedgefund
+POST /api/v1/analyze/devilsadvocate
+POST /api/v1/analyze/supplychain
+POST /api/v1/analyze/earnings
+POST /api/v1/analyze/mega
+```
+
+Body for all except earnings:
+```json
+{
+  "symbol": "TSLA",
+  "provider": "deepseek"
+}
+```
+
+Body for earnings:
+```json
+{
+  "symbol": "AAPL",
+  "transcript": "CEO: We had a great quarter...\nAnalyst: Can you elaborate on margins?"
+}
+```
+
+#### Market Data
+
+```
+GET /api/v1/market/quote/{symbol}
+GET /api/v1/market/fundamentals/{symbol}
+GET /api/v1/market/technicals/{symbol}
+```
+
+#### Portfolio (Paper Trading)
+
+```
+GET  /api/v1/portfolio
+POST /api/v1/portfolio/buy
+POST /api/v1/portfolio/sell
+```
+
+Buy/Sell body:
+```json
+{
+  "symbol": "AAPL",
+  "shares": 10,
+  "reason": "technical breakout"
+}
+```
+
+### Example Requests
+
+```bash
+# Health check (no auth needed)
+curl http://localhost:8080/api/v1/health
+
+# Hedge Fund analysis
+curl -X POST http://localhost:8080/api/v1/analyze/hedgefund \
+  -H "X-API-Key: my-secret-key" \
+  -H "Content-Type: application/json" \
+  -d '{"symbol":"TSLA"}'
+
+# Get current quote
+curl http://localhost:8080/api/v1/market/quote/TSLA \
+  -H "X-API-Key: my-secret-key"
+
+# Buy shares
+curl -X POST http://localhost:8080/api/v1/portfolio/buy \
+  -H "X-API-Key: my-secret-key" \
+  -H "Content-Type: application/json" \
+  -d '{"symbol":"AAPL","shares":10}'
+
+# Portfolio status
+curl http://localhost:8080/api/v1/portfolio \
+  -H "X-API-Key: my-secret-key"
+```
+
+### Response Format
+
+All endpoints return JSON:
+
+```json
+{
+  "symbol": "TSLA",
+  "action": "HOLD",
+  "confidence": 0.65,
+  "reasoning": "...",
+  "reports": [...]
+}
+```
+
+Market data:
+```json
+{
+  "symbol": "TSLA",
+  "price": 422.24,
+  "change": -21.05,
+  "change_pct": -4.75,
+  "open": 440.0,
+  "high": 442.5,
+  "low": 418.0,
+  "prev_close": 443.29
+}
+```
+
+Errors:
+```json
+{
+  "error": "description of what went wrong"
+}
 ```
 
 ## Project Structure
 
 ```
 MultiAgentFinanceBot/
-├── cmd/bot/                    # CLI entry point
+├── cmd/bot/                    # CLI + API server entry point
 ├── internal/
+│   ├── api/                    # REST API (handler + server)
 │   ├── alert/                  # Telegram/Slack alert system
 │   ├── config/                 # Configuration management
 │   ├── llm/                    # Multi-provider LLM abstraction
@@ -90,12 +233,14 @@ MultiAgentFinanceBot/
 │   │   ├── openai.go           # GPT-4
 │   │   ├── deepseek.go         # DeepSeek
 │   │   ├── glm.go              # GLM/Zhipu
-│   │   └── router.go           # Provider router
+│   │   └── router.go           # Provider router with fallback
 │   ├── marketdata/             # Market data providers
 │   │   ├── types.go            # Shared types
-│   │   ├── yahoo/              # Yahoo Finance (free, no key needed)
+│   │   ├── yahoo/              # Yahoo Finance (free)
+│   │   ├── finnhub/            # Finnhub (quotes + fundamentals)
 │   │   ├── alphavantage/       # Alpha Vantage
-│   │   └── news/               # Finnhub news provider
+│   │   ├── combined/           # Multi-provider fallback
+│   │   └── news/               # Finnhub news streaming
 │   ├── multiagent/
 │   │   ├── orchestrator/       # Strategy router & coordinator
 │   │   └── workflows/
@@ -113,8 +258,9 @@ MultiAgentFinanceBot/
 - **Language**: Go 1.24+
 - **Agent Framework**: Google ADK (`google.golang.org/adk`)
 - **LLM Providers**: Gemini, Claude, OpenAI, DeepSeek, GLM
-- **Market Data**: Yahoo Finance (free), Alpha Vantage, Finnhub
+- **Market Data**: Finnhub (quotes + fundamentals), Yahoo Finance (historical + technicals)
 - **Concurrency**: Go goroutines + channels for parallel agent execution
+- **REST API**: net/http with CORS, logging, API key auth
 - **Alerts**: Telegram, Slack webhooks
 - **Paper Trading**: Built-in portfolio with position tracking
 
@@ -132,15 +278,14 @@ MultiAgentFinanceBot/
 
 | Service | Env Variable | Free Tier | Required |
 |---------|-------------|-----------|----------|
-| Google Gemini | `GOOGLE_API_KEY` | Yes (limited) | Recommended |
+| Google Gemini | `GOOGLE_API_KEY` | Yes (limited) | Optional |
 | Anthropic | `ANTHROPIC_API_KEY` | No | Optional |
 | OpenAI | `OPENAI_API_KEY` | No | Optional |
 | DeepSeek | `DEEPSEEK_API_KEY` | Yes (limited) | Optional |
 | GLM | `GLM_API_KEY` | Yes (limited) | Optional |
-| Alpha Vantage | `ALPHA_VANTAGE_API_KEY` | Yes (25 req/day) | Optional |
-| Finnhub | `FINNHUB_API_KEY` | Yes (60 req/min) | For news/supply chain |
+| Finnhub | `FINNHUB_API_KEY` | Yes (60 req/min) | Recommended |
 
-At least **one LLM API key** is required. Yahoo Finance works without an API key.
+At least **one LLM API key** is required. Finnhub is recommended for market data (free, reliable).
 
 ## License
 
