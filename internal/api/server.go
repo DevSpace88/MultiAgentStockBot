@@ -44,6 +44,8 @@ func (s *Server) Start() error {
 	mux.HandleFunc("POST /api/v1/portfolio/buy", s.handle(s.handler.Buy))
 	mux.HandleFunc("POST /api/v1/portfolio/sell", s.handle(s.handler.Sell))
 
+	mux.HandleFunc("GET /api/v1/report/", s.handle(s.handler.Report))
+
 	var handler http.Handler = mux
 	if len(s.apiKeys) > 0 {
 		handler = s.authMiddleware(mux)

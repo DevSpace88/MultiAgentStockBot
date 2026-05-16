@@ -73,7 +73,10 @@ go run cmd/bot/main.go -buy AAPL -shares 10
 go run cmd/bot/main.go -sell AAPL -shares 5
 go run cmd/bot/main.go -portfolio
 
-# 7. Start REST API server
+# 7. Generate PDF report
+go run cmd/bot/main.go -symbol TSLA -report report_TSLA.pdf
+
+# 8. Start REST API server
 go run cmd/bot/main.go -serve
 ```
 
@@ -137,6 +140,25 @@ GET /api/v1/market/fundamentals/{symbol}
 GET /api/v1/market/technicals/{symbol}
 ```
 
+#### PDF Report
+
+```
+GET /api/v1/report/{symbol}
+```
+
+Generates a professional multi-page PDF investment analysis report. Returns the PDF file as a download.
+
+The report includes:
+- Cover page with current price
+- Executive summary with BUY/SELL/HOLD recommendation
+- Market overview (price, volume, highs/lows)
+- Technical analysis (RSI, MACD, moving averages, Bollinger Bands)
+- Fundamental analysis (P/E, EPS, margins, valuation assessment)
+- Hedge Fund Committee analysis (4 agents + portfolio manager)
+- Devil's Advocate due diligence (bull/bear case, fact-checks, verdict)
+- Final consensus assessment
+- Disclaimer
+
 #### Portfolio (Paper Trading)
 
 ```
@@ -179,6 +201,14 @@ curl -X POST http://localhost:8080/api/v1/portfolio/buy \
 # Portfolio status
 curl http://localhost:8080/api/v1/portfolio \
   -H "X-API-Key: my-secret-key"
+
+# Generate PDF report
+curl http://localhost:8080/api/v1/report/TSLA \
+  -H "X-API-Key: my-secret-key" \
+  -o report_TSLA.pdf
+
+# Generate PDF report via CLI
+go run cmd/bot/main.go -symbol NVDA -report report_NVDA.pdf
 ```
 
 ### Response Format
@@ -247,7 +277,8 @@ MultiAgentFinanceBot/
 │   │       ├── devilsadvocate/ # Idea 2: Bull/Bear debate
 │   │       ├── supplychain/    # Idea 3: Real-time shock detection
 │   │       └── earningscall/   # Idea 4: Earnings BS filter
-│   └── portfolio/              # Paper trading engine
+│   ├── portfolio/              # Paper trading engine
+│   └── report/                 # PDF report generator
 ├── .env.example
 └── README.md
 ```

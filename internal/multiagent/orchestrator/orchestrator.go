@@ -6,19 +6,21 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/alert"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/combined"
-	finnhubdata "github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/finnhub"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/news"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/yahoo"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/multiagent/workflows/devilsadvocate"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/multiagent/workflows/earningscall"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/multiagent/workflows/hedgefund"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/multiagent/workflows/supplychain"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/portfolio"
+	"github.com/DevSpace88/multiagentfinancebot/internal/alert"
+	"github.com/DevSpace88/multiagentfinancebot/internal/llm"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata/combined"
+	finnhubdata "github.com/DevSpace88/multiagentfinancebot/internal/marketdata/finnhub"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata/news"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata/yahoo"
+	"github.com/DevSpace88/multiagentfinancebot/internal/multiagent/workflows/devilsadvocate"
+	"github.com/DevSpace88/multiagentfinancebot/internal/multiagent/workflows/earningscall"
+	"github.com/DevSpace88/multiagentfinancebot/internal/multiagent/workflows/hedgefund"
+	"github.com/DevSpace88/multiagentfinancebot/internal/multiagent/workflows/supplychain"
+	"github.com/DevSpace88/multiagentfinancebot/internal/portfolio"
+	"github.com/DevSpace88/multiagentfinancebot/internal/report"
 )
 
 type Strategy string
@@ -62,6 +64,76 @@ func DefaultSetup(llmRouter *llm.Router, cfg interface {
 	_ = cfg
 
 	return New(llmRouter, dataProvider, newsProvider, nil, nil, "")
+}
+
+func (o *Orchestrator) GenerateReportData(ctx context.Context, symbol string) *report.ReportData {
+	data := &report.ReportData{
+		Symbol:      symbol,
+		GeneratedAt: time.Now().UTC().Format("January 2, 2006 15:04 MST"),
+	}
+
+	data.Quote, _ = o.dataProvider.GetQuote(ctx, symbol)
+	data.Fundamentals, _ = o.dataProvider.GetFundamentals(ctx, symbol)
+	data.Technicals, _ = o.dataProvider.GetTechnicalIndicators(ctx, symbol)
+
+	committee := hedgefund.NewCommittee(o.llm, o.dataProvider, o.newsProvider, o.provider)
+	decision, err := committee.Analyze(ctx, symbol)
+	if err != nil {
+		data.HedgeFundErr = err.Error()
+	} else {
+		data.HedgeFund = convertHFDecision(decision)
+	}
+
+	da := devilsadvocate.New(o.llm, o.dataProvider, 2, o.provider)
+	ddReport, err := da.Analyze(ctx, symbol)
+	if err != nil {
+		data.DevilsAdvErr = err.Error()
+	} else {
+		data.DevilsAdv = convertDAReport(ddReport)
+	}
+
+	return data
+}
+
+func convertHFDecision(d *hedgefund.ConsensusDecision) *report.HedgeFundResult {
+	r := &report.HedgeFundResult{
+		Symbol:     d.Symbol,
+		Action:     d.Action,
+		Confidence: d.Confidence,
+		Reasoning:  d.Reasoning,
+	}
+	for _, a := range d.Reports {
+		r.Reports = append(r.Reports, report.AgentReport{
+			Agent:      a.Agent,
+			Symbol:     a.Symbol,
+			Signal:     a.Signal,
+			Confidence: a.Confidence,
+			Summary:    a.Summary,
+			Details:    a.Details,
+		})
+	}
+	return r
+}
+
+func convertDAReport(d *devilsadvocate.DueDiligenceReport) *report.DevilsAdvResult {
+	r := &report.DevilsAdvResult{
+		Symbol:      d.Symbol,
+		BullCase:    d.BullCase,
+		BearCase:    d.BearCase,
+		Verdict:     d.Verdict,
+		Confidence:  d.Confidence,
+		RiskFactors: d.RiskFactors,
+		Action:      d.Action,
+	}
+	for _, fc := range d.FactChecks {
+		r.FactChecks = append(r.FactChecks, report.FactCheckResult{
+			Claim:      fc.Claim,
+			Verdict:    fc.Verdict,
+			Evidence:   fc.Evidence,
+			Confidence: fc.Confidence,
+		})
+	}
+	return r
 }
 
 func (o *Orchestrator) RunStrategy(ctx context.Context, strategy Strategy, symbol string) (string, error) {

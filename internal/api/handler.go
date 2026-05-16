@@ -4,13 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/yahoo"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/multiagent/orchestrator"
+	"github.com/DevSpace88/multiagentfinancebot/internal/llm"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata/yahoo"
+	"github.com/DevSpace88/multiagentfinancebot/internal/multiagent/orchestrator"
+	"github.com/DevSpace88/multiagentfinancebot/internal/report"
 )
 
 type Handler struct {
@@ -319,6 +321,23 @@ func (h *Handler) Sell(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, trade)
+}
+
+func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
+	symbol := extractSymbol(r.URL.Path, "/api/v1/report/")
+	if symbol == "" {
+		writeError(w, http.StatusBadRequest, "symbol is required in path")
+		return
+	}
+
+	data := h.orch.GenerateReportData(h.ctx, symbol)
+
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=report_%s.pdf", symbol))
+
+	if err := report.GenerateWriter(data, w); err != nil {
+		log.Printf("report generation failed for %s: %v", symbol, err)
+	}
 }
 
 func extractSymbol(path, prefix string) string {

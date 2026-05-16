@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
+	"github.com/DevSpace88/multiagentfinancebot/internal/llm"
 )
 
 type TranscriptSegment struct {

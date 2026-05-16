@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/portfolio"
+	"github.com/DevSpace88/multiagentfinancebot/internal/llm"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata"
+	"github.com/DevSpace88/multiagentfinancebot/internal/portfolio"
 )
 
 type NewsImpact struct {

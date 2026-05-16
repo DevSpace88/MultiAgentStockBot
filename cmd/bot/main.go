@@ -11,12 +11,13 @@ import (
 
 	_ "github.com/joho/godotenv/autoload"
 
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/api"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/alert"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/config"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/llm"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata/yahoo"
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/multiagent/orchestrator"
+	"github.com/DevSpace88/multiagentfinancebot/internal/api"
+	"github.com/DevSpace88/multiagentfinancebot/internal/alert"
+	"github.com/DevSpace88/multiagentfinancebot/internal/config"
+	"github.com/DevSpace88/multiagentfinancebot/internal/llm"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata/yahoo"
+	"github.com/DevSpace88/multiagentfinancebot/internal/multiagent/orchestrator"
+	"github.com/DevSpace88/multiagentfinancebot/internal/report"
 )
 
 func main() {
@@ -31,6 +32,7 @@ func main() {
 	sellSymbol := flag.String("sell", "", "Sell shares of symbol")
 	shares := flag.Float64("shares", 10, "Number of shares to trade")
 	provider := flag.String("provider", "", "LLM provider to use: gemini, anthropic, openai, deepseek, glm (default: auto-detect)")
+	reportOutput := flag.String("report", "", "Generate PDF report (specify output path, e.g. report_NVDA.pdf)")
 	flag.Parse()
 
 	cfg, err := config.Load()
@@ -96,6 +98,18 @@ func main() {
 	}
 
 	sym := yahoo.SanitizeSymbol(*symbol)
+
+	if *reportOutput != "" {
+		fmt.Printf("Generating PDF report for %s...\n", sym)
+		fmt.Printf("Available LLM providers: %v\n", llmRouter.Available())
+		data := orch.GenerateReportData(ctx, sym)
+		if err := report.Generate(data, *reportOutput); err != nil {
+			log.Fatalf("Report generation error: %v", err)
+		}
+		fmt.Printf("Report saved to: %s\n", *reportOutput)
+		return
+	}
+
 	providerName := *provider
 	if providerName == "" {
 		providerName = "auto"

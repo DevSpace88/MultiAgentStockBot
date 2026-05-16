@@ -4,7 +4,7 @@ import (
 	"context"
 	"log"
 
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/marketdata"
+	"github.com/DevSpace88/multiagentfinancebot/internal/marketdata"
 )
 
 type CombinedProvider struct {

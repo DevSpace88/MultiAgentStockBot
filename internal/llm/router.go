@@ -6,7 +6,7 @@ import (
 	"log"
 	"strings"
 
-	"github.com/sergejbarboskin/multiagentfinancebot/internal/config"
+	"github.com/DevSpace88/multiagentfinancebot/internal/config"
 )
 
 var placeholderPatterns = []string{
